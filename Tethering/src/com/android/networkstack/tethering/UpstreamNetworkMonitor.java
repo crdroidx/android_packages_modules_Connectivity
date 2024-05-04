@@ -143,6 +143,8 @@ public class UpstreamNetworkMonitor {
     private boolean mPreferTestNetworks;
     // Set if the Internet is considered reachable via the main user's VPN network
     private Network mTetheringUpstreamVpn;
+    // Last VPN network for which upstream selection was triggered
+    private Network mNotifiedUpstreamVpn;
 
     public UpstreamNetworkMonitor(Context ctx, Handler h, SharedLog log, EventListener listener) {
         mContext = ctx;
@@ -202,6 +204,7 @@ public class UpstreamNetworkMonitor {
         mListenUpstreamCallback = null;
 
         mTetheringUpstreamVpn = null;
+        mNotifiedUpstreamVpn = null;
         mNetworkMap.clear();
     }
 
@@ -429,6 +432,20 @@ public class UpstreamNetworkMonitor {
         // TODO: If sufficient information is available to select a more
         // preferable upstream, do so now and notify the target.
         mEventListener.onUpstreamEvent(EVENT_ON_CAPABILITIES, uns);
+        maybeNotifyUpstreamVpn(network);
+    }
+
+    // The default network callback may run before the VPN is known to be usable as upstream,
+    // so select the upstream again once all of its information is available.
+    private void maybeNotifyUpstreamVpn(Network network) {
+        if (!network.equals(mTetheringUpstreamVpn) || network.equals(mNotifiedUpstreamVpn)
+                || !isAllowedToUseVpnUpstreams()) {
+            return;
+        }
+        final UpstreamNetworkState ns = mNetworkMap.get(network);
+        if (ns == null || ns.linkProperties == null || ns.networkCapabilities == null) return;
+        mNotifiedUpstreamVpn = network;
+        mEventListener.onUpstreamEvent(EVENT_DEFAULT_SWITCHED, ns);
     }
 
     private @Nullable UpstreamNetworkState updateLinkProperties(@NonNull Network network,
@@ -462,6 +479,7 @@ public class UpstreamNetworkMonitor {
         final UpstreamNetworkState ns = updateLinkProperties(network, newLp);
         if (ns != null) {
             mEventListener.onUpstreamEvent(EVENT_ON_LINKPROPERTIES, ns);
+            maybeNotifyUpstreamVpn(network);
         }
     }
 
@@ -477,6 +495,7 @@ public class UpstreamNetworkMonitor {
 
         if (network.equals(mTetheringUpstreamVpn)) {
             mTetheringUpstreamVpn = null;
+            mNotifiedUpstreamVpn = null;
         }
 
         if (!mNetworkMap.containsKey(network)) {
