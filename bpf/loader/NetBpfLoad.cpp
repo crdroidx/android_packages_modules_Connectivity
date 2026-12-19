@@ -788,10 +788,9 @@ static int doLoad(char** argv, char * const envp[]) {
         return 7;
     }
 
-    // 26Q3 bumps the kernel requirement up to 5.15
+    // 26Q3 bumps the kernel requirement up to 5.15, but 5.10 variants still exist
     if (isAtLeast26Q3 && !isAtLeastKernelVersion(5, 15)) {
-        ALOGE("Android 26Q3 requires kernel 5.15.");
-        return 7;
+        ALOGW("Android 26Q3 requires kernel 5.15, continuing on a legacy kernel.");
     }
 
     // 27Q2 bumps the kernel requirement up to 6.1
