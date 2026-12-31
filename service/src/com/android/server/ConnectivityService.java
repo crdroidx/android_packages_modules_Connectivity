@@ -3419,7 +3419,11 @@ public class ConnectivityService extends IConnectivityManager.Stub
                     "android.permission.ACCESS_DOWNLOAD_MANAGER");
         }
         final NetworkAgentInfo nai = getNetworkAgentInfoForNetwork(network);
-        if (nai == null || shouldHideVpnFromCaller(nai)) return null;
+        // The caller may be querying on behalf of another UID, so check what that UID can see.
+        if (nai == null || shouldHideVpnFromUid(nai, uid,
+                canSeeAllVpns(mDeps.getCallingPid(), mDeps.getCallingUid()))) {
+            return null;
+        }
         return getFilteredNetworkInfo(nai, uid, ignoreBlocked);
     }
 
@@ -3685,6 +3689,7 @@ public class ConnectivityService extends IConnectivityManager.Stub
     public LinkProperties getLinkPropertiesForType(int networkType) {
         enforceAccessPermission();
         NetworkAgentInfo nai = mLegacyTypeTracker.getNetworkForType(networkType);
+        if (shouldHideVpnFromCaller(nai)) return null;
         final LinkProperties lp = getLinkProperties(nai);
         if (lp == null) return null;
         return sanitizeLinkPropertiesForCallerAndUid(
